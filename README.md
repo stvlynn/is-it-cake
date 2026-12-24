@@ -2,6 +2,14 @@
 
 面向 PICO Space Pro / PICO OS 6 的实景切割原型。选中桌上的实物，按它的轮廓和现场纹理生成两片外壳，切出奶油、抹茶、黑森林或草莓夹层。进入限时挑战还可能切出金属齿轮或电路板。
 
+[观看 24 秒第一人称桌面模拟](https://raw.githubusercontent.com/stvlynn/is-it-cake/main/docs/results/tabletop-simulation.mp4) · [场景与复现说明](scripts/mr/README.md) · [Space Pro 部署和系统录屏](docs/xr.md#在-space-pro-上录制真实视野)
+
+[![模拟头显视角下，汽水罐露出草莓奶油，草莓蛋糕露出运转的机芯](docs/tabletop-simulation.jpg)](docs/results/tabletop-simulation.mp4)
+
+这段模拟用三维房间和两件虚拟物品生成相机帧，展示两次切割、近看和计分。游戏代码从画面中分割目标，生成切面与机芯。头部运动、落刀、定位和提示均由脚本控制。Space Pro 真机上的透视、遮挡、手动对齐和操作步骤请以实测为准。
+
+## 浏览器功能验证
+
 [观看 36.6 秒微距实录](docs/results/gameplay.mp4) · [下载 MP4](https://raw.githubusercontent.com/stvlynn/is-it-cake/main/docs/results/gameplay.mp4) · [运行与打包](#运行与打包)
 
 这段无声视频录自浏览器。前 30 秒使用苹果实拍照片，约第 17 秒开始展示运转中的齿轮组。结尾用模拟相机验证移动目标的追踪和限时挑战。画面上的光标表示操作位置。Space Pro 真机体验仍待验证。

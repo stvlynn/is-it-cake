@@ -13,6 +13,7 @@
     "apk": "bash scripts/apk.sh",
     "check:native": "bash scripts/check-native.sh",
     "check:browser": "node scripts/check-browser.mjs",
+    "record:mr": "node scripts/mr/record.mjs",
     "record": "node scripts/record.mjs",
     "portable": "npm run build && node scripts/portable.mjs"
   },

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "room.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/lebombo_2k.hdr",
+    "hash": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b"
+  },
+  {
+    "name": "diff.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_diff_2k.jpg",
+    "hash": "63ae5cd186197b40f18bc020fe2b652bb08df4d9fc6240c6cbf8a7e3bc32c096"
+  },
+  {
+    "name": "rough.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_rough_2k.jpg",
+    "hash": "c788876d80e4d96598590631f8de92447fb1b0ba1265a812514ee717d270ac3e"
+  },
+  {
+    "name": "nor_gl.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_nor_gl_2k.jpg",
+    "hash": "d56f02c911391267ddc6adc92e8a5bc29b9803196e8d57ad5b9702e6c842dc28"
+  }
+]

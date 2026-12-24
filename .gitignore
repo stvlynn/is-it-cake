@@ -12,3 +12,5 @@ release/
 .env.*
 *.log
 *.apk
+
+recordings/
