@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {sectionFinish,machining,applyMetalFinish} from './pastry.ts'
 import {fitRecess,mount} from './inset.ts'
+import {crumbDetail} from './crumbDetail.ts'
+import {supportDiameter} from './support.ts'
 import type {Cutout} from './vision'
 
 const palettes = {
@@ -52,11 +54,12 @@ class Surface {
 /**
  * Reconstruct a depth estimate from a single view. Depth is inferred, never
  * measured. Front and rear share the original orthographic projection. At
- * opaque boundaries both depths go to zero, closing even internal contours.
+ * opaque boundaries both depths meet, except along inferred planar end caps.
  */
 function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
   const {width:w,height:h}=cut.image
   const rows=opaqueRows(cut)
+  const base=supportDiameter(rows,w),lid=supportDiameter(rows,w,true)
   const left=new Surface(), right=new Surface(), cap=new Surface()
   const light:number[]=[]
   // Use a square projection in the blade's own coordinates. Cropping the
@@ -94,10 +97,17 @@ function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
       const a=above[i], b=below[j]
       const l=Math.max(a.left,b.left),r=Math.min(a.right,b.right)
       if(l<r) {
-        const radius=.375*Math.min(r-l,h)
+        const diameter=y<0?base:lid
+        const end=diameter?T.MathUtils.smoothstep(Math.abs(y)/h,.29,.46):0
+        // Preserve the photo's exact lateral extent. A short projected rim is
+        // foreshortening, not evidence that the container narrows to a point.
+        const radius=.375*Math.min(T.MathUtils.lerp(r-l,diameter,end),h)
+        const relative=end?Math.min(1,(r-l)/diameter):1
         const add=(x:number)=>{
           const u=(2*x-l-r)/(r-l)
-          knots.push({x,y,z:radius*Math.sqrt(Math.max(0,1-u*u))})
+          const round=Math.sqrt(Math.max(0,1-u*u))
+          const profile=end?Math.min(round*1.65,Math.sqrt(Math.max(0,1-(u*relative)**2))):round
+          knots.push({x,y,z:radius*T.MathUtils.lerp(round,profile,end)})
         }
         const n=Math.min(16,Math.max(2,Math.ceil((r-l)*16/w)))
         for(let k=1;k<n;k++) add(l+(r-l)*(.5-.5*Math.cos(Math.PI*k/n)))
@@ -131,6 +141,17 @@ function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
         ? top[++a] : bottom[++b])
       surface.triangles.push(p,q,r,r+1,q+1,p+1)
     }
+    // Join front to back on the actual terminal scanline. These triangles
+    // have zero projected area, use the original UVs and stop at the blade.
+    function seal(row:Knot[],up:boolean) {
+      for(let i=1;i<row.length;i++){
+        const a=vertex(row[i-1]),b=vertex(row[i])
+        if(up)surface.triangles.push(a,b,b+1,a,b+1,a+1)
+        else surface.triangles.push(a,b+1,b,a,a+1,b+1)
+      }
+    }
+    if(lid&&top[0].y===h/2)seal(top,true)
+    if(base&&bottom[0].y===-h/2)seal(bottom,false)
   }
 
   function band(span:Span,top:Knot[],bottom:Knot[]) {
@@ -163,10 +184,10 @@ function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
     samples.push(u.z>v.z?u:v)
   }
 
-  let top=section([],rows[0],h/2)
+  let top=section(lid?rows[0]:[],rows[0],h/2)
   for(let i=0;i<h;i++) {
     const y=h/2-i
-    const bottom=section(rows[i],rows[i+1]??[],y-1)
+    const bottom=section(rows[i],rows[i+1]??(base?rows[i]:[]),y-1)
     for(const span of rows[i]) {
       // Insert a band at an oblique plane's exact entry / exit point.
       let start=top
@@ -190,9 +211,10 @@ function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
   // remains pinned to the captured shell. Micro-pores use the finer normal map.
   function sculpt(field:Float32Array,n:number){
     const pos=face.getAttribute('position'),uv=face.getAttribute('uv')
-    const step=Math.min(w,h)*.008/stretch
+    const step=Math.min(w,h)*.016/stretch
     for(let i=0;i<pos.count;i++){
-      const fade=1-T.MathUtils.smoothstep(Math.abs(rim[i%rim.length]),.8,1)
+      const fade=(1-T.MathUtils.smoothstep(Math.abs(rim[i%rim.length]),.8,1))*
+        T.MathUtils.smoothstep(h/2-Math.abs(pos.getY(i)),0,step*2)
       const x=T.MathUtils.clamp(Math.round(uv.getX(i)*n),2,n-3)
       const y=T.MathUtils.clamp(Math.round((1-uv.getY(i))*n),2,n-3)
       const j=x+y*n
@@ -275,7 +297,26 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
     geometry.setAttribute('color',new T.BufferAttribute(shade,3))
   }
   const skin=new T.MeshBasicMaterial({map:photo,vertexColors:true,toneMapped:false,alphaTest:.1})
-  const finish=sectionFinish(flavour,palettes[flavour][0],sculpt)
+  // Until the blade has passed, the photographed shell must match the image
+  // underneath it exactly. Introduce edge shading only as it turns away.
+  const shading={value:0}
+  skin.onBeforeCompile=shader=>{
+    shader.uniforms.edgeShade=shading
+    shader.fragmentShader='uniform float edgeShade;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>','diffuseColor.rgb *= mix(vec3(1.),vColor.rgb,edgeShade);')
+  }
+  // Vary the small fibres and cream ridges on opposite sides without
+  // moving the large fruit or changing the registered seam.
+  const details:T.Group[]=[]
+  const finish=sectionFinish(flavour,palettes[flavour][0],(field,n,rgba)=>{
+    sculpt(field,n)
+    for(const [i,{cross,part}] of halves.entries()){
+      const detail=crumbDetail(face,rgba,n,size,i?439712:982063)
+      detail.visible=cross.visible
+      details.push(detail)
+      part.add(detail)
+    }
+  })
   const {material:inside,ready}=finish
   let disposed=false
   const recess=mechanical?fitRecess(edges,slope):{diameter:0,y:0}
@@ -317,10 +358,14 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
   // and rate-independent playback even if the user pauses an XR session.
   function open(progress:number,seconds=progress*.91,macro=0) {
     const t=samples.length?T.MathUtils.clamp(progress,0,1):0
-    const v=T.MathUtils.smoothstep(t,.015,.87)
-    const kick=Math.exp(-9*t)*Math.sin(47*t)*size*.035
+    // A monotone ease with zero velocity at contact and at rest. The edible
+    // halves compress briefly against their support; rigid parts never deform.
+    const p=T.MathUtils.clamp((t-.015)/.95,0,1)
+    const v=1-(1-p)**4*(1+4*p)
+    const squeeze=mechanical?0:.17*v*(1-v)**3
     const turn=.94*v
     const spread=Math.sin(turn)*maxDepth+size*.056*v
+    for(const detail of details)detail.visible=v>.034
     for(const {part,cross,sign,inset,shadow} of halves) {
       cross.visible=t>0 && v>0
       if(inset){
@@ -328,14 +373,18 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
         if(inset.group.visible)inset.update(seconds)
       }
       part.quaternion.setFromAxisAngle(axis,sign*turn)
+      // Keep this transient pose on the parent only. The spatial exporter
+      // consumes unmodified local meshes, including while scrubbing.
+      part.scale.set(1,1-squeeze,1+squeeze*.4)
       part.position.copy(pivot).applyQuaternion(part.quaternion).negate().add(pivot)
-      part.position.addScaledVector(normal,sign*spread+kick)
-      part.position.y+=size*.049*Math.sin(v*Math.PI)
+      part.position.x+=sign*spread/normal.x
+      part.position.y-=h*.5*squeeze
       if(sign>0)part.position.x+=macro*w*.46
       shadow.position.set(part.position.x+sign*w*.062,-h*.49,-size*.35)
       shadow.visible=v>.02
     }
     ink.opacity=.68*v
+    shading.value=T.MathUtils.smoothstep(v,0,.32)
     skin.color.setScalar(1-.10*v)
     crumbs.update(t)
   }
@@ -344,6 +393,9 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
     disposed=true
     group.removeFromParent()
     for(const geometry of shells) geometry.dispose()
+    for(const detail of details)detail.traverse(o=>{
+      if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}
+    })
     face.dispose()
     skin.dispose()
     finish.dispose();brush?.dispose()

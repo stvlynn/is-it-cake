@@ -13,4 +13,4 @@ uses-permission: name='studio.slicelab.cake.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMIS
 launchable-activity: name='studio.slicelab.cake.platform.LaunchActivity'  label='' icon=''
 native-code: 'arm64-v8a'
 All 33 offline web assets match the production build.
-6c614653622fc9388311679fda32bcd0c3406bb99ce284b2682736305935c17b  release/Is-It-Cake-Space-Pro-debug.apk
+05e175035b2a1228e41a50d633f1373e66dc0b20eaf605206ed7be4f4794e466  release/Is-It-Cake-Space-Pro-debug.apk

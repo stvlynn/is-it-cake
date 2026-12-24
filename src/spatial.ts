@@ -58,7 +58,17 @@ export async function packSubject(group:T.Group,w:number,h:number,slope:number,i
         piece.name=name+(id==='photo'?'Shell':'Section')
         part.add(piece)
       }
-      // Copy only the rigid mechanism; the live renderer retains its GPU resources.
+      // The small folds on either side have separate baked vertices, in
+      // original camera pixels like the shell. Never export transient squash.
+      const detail=model?.getObjectByName('Pastry relief')
+      if(detail){
+        const relief=detail.clone(true)
+        relief.name=name+'Relief'
+        relief.scale.setScalar(scale)
+        relief.visible=true
+        part.add(relief)
+      }
+      // The live renderer retains its GPU resources.
       // Bake the rest pose, then let the Stage clock animate the named local axes.
       const mechanism=model?.children.find(node=>/^[LR](Drive|Circuit)$/.test(node.name))
       if(mechanism){

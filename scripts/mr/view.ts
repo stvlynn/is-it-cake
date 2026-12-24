@@ -49,7 +49,7 @@ export function overlay(c:CanvasRenderingContext2D,t:number,points:P[],cuts:numb
     const ink=i?'#ffc6a4':mint
     if(focused){
       text(i?'02 / 02':'01 / 02',708,y+1,19,mint)
-      text(dt< -1.55?'对准物品':'向下挥刀',801,y,21)
+      text(dt< -1.55?'对准物品':dt<-.95?'向下挥刀':'切入中',801,y,21)
       text(i?'100 分':'0 分',904,y+1,18)
     }else{
       text(i?'机械表芯':'草莓奶油',751,y+1,23)
@@ -57,10 +57,10 @@ export function overlay(c:CanvasRenderingContext2D,t:number,points:P[],cuts:numb
     }
   }
   const lock=ease(dt,-2.85,-1.4)
-  c.globalAlpha=ease(dt,-3.32,-2.73)*(1-ease(dt,-.82,-.37))
+  c.globalAlpha=ease(dt,-3.32,-2.73)*(1-ease(dt,-1.39,-1.1))
   if(c.globalAlpha>0){
     const spread=1+.16*(1-lock)
-    const a=(i?187:112)*spread,b=(i?175:182)*spread
+    const a=(i?202:124)*spread,b=(i?185:198)*spread
     c.lineCap='round';c.lineWidth=4.2
     c.strokeStyle=lock>.79?mint:paper
     c.shadowColor='#06111a88';c.shadowBlur=5;c.shadowOffsetY=1

@@ -28,18 +28,20 @@ try{
   page.on('pageerror',e=>console.error(e))
   page.on('console',m=>{if(!m.text().includes('GPU stall'))console.log(m.text())})
   await page.goto(server.resolvedUrls.local[0]+'scripts/mr/index.html')
-  const width=Number(process.env.WIDTH||1600)
-  await page.evaluate(async w=>{window.take=await (await import('/scripts/mr/scene.ts')).setup(w)},width)
-  const sample=process.argv.slice(2).map(Number),fps=30, start=Date.now()
+  const close=process.argv.includes('--slow')
+  const width=Number(process.env.WIDTH||(close?1440:1920))
+  await page.evaluate(async options=>{window.take=await (await import('/scripts/mr/scene.ts')).setup(...options)},[width,close])
+  const sample=process.argv.slice(2).filter(s=>s!=='--slow').map(Number),fps=30, start=Date.now()
   const snap=async t=>Buffer.from(await page.evaluate(t=>window.take(t),t),'base64')
   if(sample.length){
     for(const t of sample)writeFileSync('.tools/mr/view-'+t+'.jpg',await snap(t))
     console.log('Sample seconds',(Date.now()-start)*.001)
   }else{
-    ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-framerate',String(fps),'-f','image2pipe','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-crf','15','-preset','fast','-pix_fmt','yuv420p','-movflags','+faststart','release/Tabletop-MR-Simulation.mp4'],{stdio:['pipe','ignore','inherit']})
+    ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-framerate',String(fps),'-f','image2pipe','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-crf','15','-preset','fast','-pix_fmt','yuv420p','-movflags','+faststart',close?'release/Soft-Cut-Study.mp4':'release/Tabletop-MR-Simulation.mp4'],{stdio:['pipe','ignore','inherit']})
     const done=once(ff,'close')
-    for(let i=0;i<24*fps;i++){
-      const frame=await snap(i/fps)
+    for(let i=0;i<(close?16:24)*fps;i++){
+      const time=close?(i<240?5:14.45)-1.32+(i%240)/90:i/fps
+      const frame=await snap(time)
       if(!ff.stdin.write(frame))await once(ff.stdin,'drain')
       if(i%60===0)console.log('Frame',i,Math.round((Date.now()-start)*.001)+'s')
     }

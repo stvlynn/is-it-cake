@@ -116,6 +116,11 @@ try{
  assert(pastry?.pbrMetallicRoughness.metallicRoughnessTexture)
  assert(scene.nodes.find(n=>n.name==='CakeRightSection'))
  assert(scene.nodes.find(n=>n.name==='CakeLeftSection'))
+ for (const name of ['CakeLeftRelief','CakeRightRelief']){
+   const ornament=scene.nodes.find(node=>node.name===name)
+   assert(ornament?.children?.length>0&&ornament.children.length<=3)
+ }
+ assert(pastry.occlusionTexture)
  assert(model.length<12*1024*1024)
  assert.equal(scene.materials[scene.meshes[patch.mesh].primitives[0].material].alphaMode,'MASK')
  writeFileSync(out+'/aligned.glb',model)

@@ -2,11 +2,13 @@
 
 面向 PICO Space Pro / PICO OS 6 的实景切割原型。选中桌上的实物，按它的轮廓和现场纹理生成两片外壳，切出奶油、抹茶、黑森林或草莓夹层。进入限时挑战还可能切出金属齿轮或电路板。
 
-[观看 24 秒第一人称桌面模拟](https://raw.githubusercontent.com/stvlynn/is-it-cake/main/docs/results/tabletop-simulation.mp4) · [场景与复现说明](scripts/mr/README.md) · [Space Pro 部署和系统录屏](docs/xr.md#在-space-pro-上录制真实视野)
+[观看两刀慢放 · 16 秒模拟](https://raw.githubusercontent.com/stvlynn/is-it-cake/main/docs/results/soft-cut.mp4) · [完整第一人称模拟 · 24 秒](https://raw.githubusercontent.com/stvlynn/is-it-cake/main/docs/results/tabletop-simulation.mp4) · [Space Pro 部署和录屏](docs/xr.md#在-space-pro-上录制真实视野)
 
-[![模拟头显视角下，汽水罐露出草莓奶油，草莓蛋糕露出运转的机芯](docs/tabletop-simulation.jpg)](docs/results/tabletop-simulation.mp4)
+[![三维模拟的压入、切缝、分离和回弹](docs/cut-simulation.jpg)](docs/results/soft-cut.mp4)
 
-这段模拟用三维房间和两件虚拟物品生成相机帧，展示两次切割、近看和计分。游戏代码从画面中分割目标，生成切面与机芯。头部运动、落刀、定位和提示均由脚本控制。Space Pro 真机上的透视、遮挡、手动对齐和操作步骤请以实测为准。
+两段视频均为三维模拟。录制时按已知几何切开同一件物体，从而保留罐沿和底座。前一刀是草莓奶油，后一刀是黑森林夹层里的机械表芯。两次挥刀、视角和提示都由脚本控制。[模拟方法与复现](scripts/mr/README.md)
+
+Space Pro 应用使用相机采集的像素，从轮廓推断厚度，支持手动对齐。取景窗已加入直壁容器平底识别、轻微压缩和独立切面碎屑。模拟中的局部刀压和奶油拉伸仍未在头显上实现。
 
 ## 浏览器功能验证
 

@@ -25,9 +25,11 @@ export function pastryFields(p:Uint8ClampedArray,n:number,flavour:Flavour){
       glaze=smooth((.38-l)*8)
     }
     const softness=Math.max(milk*.67,glaze)
+    const pore=Math.min(.3,Math.max(0,-delta-.016))*(1-softness)
+    const tooth=(Math.sin(u*.37+l*.25)+Math.cos(u*1.31))*.006*milk
     // A few uneven knife striations on the cream, broader fruit and air pockets.
-    height[i]=.45+delta*(1.38-.92*softness)+.19*milk+.11*glaze+.045*l
-    orm[k]=255
+    height[i]=.45+delta*(1.38-.92*softness)+.19*milk+.11*glaze+.045*l-pore*.39+tooth
+    orm[k]=255*clamp(1-1.7*pore)
     orm[k+1]=255*clamp(.82-.51*glaze-.34*milk+delta*.28)
     orm[k+2]=0
     orm[k+3]=255
@@ -65,7 +67,7 @@ function milled(chip:boolean){
   return pixels(bytes,n)
 }
 
-export function sectionFinish(flavour:Flavour,tint:number,relief?:(height:Float32Array,n:number)=>void){
+export function sectionFinish(flavour:Flavour,tint:number,relief?:(height:Float32Array,n:number,rgba:Uint8ClampedArray)=>void){
   const hard=flavour==='metal'||flavour==='chip'
   const material=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,
     roughness:hard?.39:1,metalness:hard?.78:0,color:tint,envMapIntensity:hard?1.2:.38})
@@ -91,11 +93,13 @@ export function sectionFinish(flavour:Flavour,tint:number,relief?:(height:Float3
       c.width=c.height=n
       const ctx=c.getContext('2d',{willReadFrequently:true})!
       ctx.drawImage(map.image,0,0,n,n)
-      const {normal,orm,height}=pastryFields(ctx.getImageData(0,0,n,n).data,n,flavour)
-      relief?.(height,n)
+      const rgba=ctx.getImageData(0,0,n,n).data
+      const {normal,orm,height}=pastryFields(rgba,n,flavour)
+      relief?.(height,n,rgba)
       material.normalMap=pixels(normal,n)
       material.normalScale.set(.86,.86)
       material.roughnessMap=pixels(orm,n)
+      material.aoMap=material.roughnessMap
       material.metalnessMap=material.roughnessMap
       material.metalness=1 // blue is zero throughout this packed non-metallic map
       setMap(map)
