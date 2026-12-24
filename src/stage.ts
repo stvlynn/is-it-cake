@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {all,foods,type Food,type Game,type Hit} from './game'
 import {contact} from './kitchen'
+import {demoFill} from './demoFill.ts'
 
 const ease=(n:number)=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)}
 const {lerp}=T.MathUtils
@@ -97,6 +98,7 @@ export class Stage{
   private knife:T.Group
   private lastTray?:Food[]
   private lastHit:Hit|null=null
+  private interior?:ReturnType<typeof demoFill>
   private change=0
   private hover=new T.Mesh(new T.RingGeometry(.103,.106,80),new T.MeshBasicMaterial({color:0xfffcab,toneMapped:false}))
   focus:T.Object3D|null=null
@@ -136,6 +138,10 @@ export class Stage{
     }
     const newHit=this.lastHit!==hit
     this.lastHit=hit
+    if(newHit){
+      this.interior?.dispose()
+      this.interior=hit?demoFill(this.objects.get(hit.id)!.object,hit.id,hit.angle):undefined
+    }
     this.items.forEach(({object,id},i)=>{
       const {shadow,size}=this.objects.get(id)!
       const cutting=hit?.id===id, variant=cutting?hit.angle:0
@@ -188,6 +194,7 @@ export class Stage{
         child.rotation.set(-.22*r,(s*1.19-a)*r,0,'XYZ')
       }
     })
+    this.interior?.update(t)
     this.crumbs.update(Math.min(.034,dt),t)
   }
 }

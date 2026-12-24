@@ -34,3 +34,5 @@
 .fitDrag div{position:absolute;left:0;top:0;pointer-events:none}
 .fitDrag svg{width:88px;height:88px;transform:translate(-23%,-78%) rotate(-125deg);stroke:var(--ink);fill:var(--paper);color:var(--red);filter:drop-shadow(0 3px 1px #fff8)}
 @media(max-width:900px){.fitBar,.fitTop{gap:8px;padding:9px 10px 13px}.fitTop button,.fitBar button,.fitTop span,.fitPair output{font-size:2.1vw}.fitTop button,.fitBar button{padding:0 .64em}.fitPair{gap:2px}}
+@media(max-width:1150px){.livefoot .livebuttons button{padding-inline:.76em;font-size:min(2.2vh,2vw)}}
+@media(max-width:620px){.livefoot .livebuttons button{font-size:3.45vw;padding-inline:.54em}}

@@ -6,15 +6,15 @@ import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 const candidate=process.env.HOME+'/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync(candidate)?candidate:undefined),args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
-const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1})
-const file='release/Is-It-Cake-replay.mp4'
+const page=await browser.newPage({viewport:{width:1440,height:1080},deviceScaleFactor:1})
+const file='release/Is-It-Cake-Closeups.mp4'
 if(!existsSync('release/Is-It-Cake.html')){await browser.close();throw Error('Run npm run portable first')}
 const fps=30
 const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-framerate',String(fps),'-f','image2pipe','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-crf','16','-preset','fast','-pix_fmt','yuv420p','-movflags','+faststart',file],{stdio:['pipe','ignore','inherit']})
 const done=once(ff,'close')
 page.on('pageerror',e=>console.error(e))
 page.setDefaultTimeout(6500)
-let x=950,y=600,f=0
+let x=970,y=695,f=0
 async function shot(){
  await page.clock.fastForward(f%3===0?34:33)
  const buf=await page.screenshot({type:'jpeg',quality:96,timeout:12000})
@@ -74,17 +74,30 @@ try{
  await at(.49,.12,18);await press();await at(.53,.82,14);await lift()
  await at(.94,.9,22);await hold(19)
  console.log('First filling',await status())
- await at(.67,.59,12);await press();await at(.54,.59,20);await at(.78,.59,33);await at(.67,.59,19);await lift()
- await click(live('flavor'),18);await hold(39)
- console.log('Second filling',await status())
- await click(live('go'),12);await hold(8)
- await at(.62,.15,17);await press();await at(.425,.83,15);await lift()
- await at(.96,.73,16);await hold(29)
- for(let i=0;i<3&&!(await status()).includes('齿轮');i++){
-   await click(live('flavor'),i===0?15:3);await hold(32)
+ async function closeup(frames,span=.08){
+   await click(live('macro'),14)
+   await at(.65,.60,22)
+   await press()
+   await at(.65+span,.61,frames)
+   await at(.63,.61,frames)
+   await lift()
+   await at(.94,.93,13)
+   await hold(13)
  }
- console.log('Final filling',await status())
- await at(.64,.46,15);await press();await at(.52,.48,22);await lift();await hold(16)
+ await closeup(24)
+ await click(live('flavor'),15);await hold(39)
+ await click(live('flavor'),5);await hold(36)
+ await click(live('go'),12);await hold(6)
+ await at(.61,.15,17);await press();await at(.425,.83,15);await lift()
+ await at(.96,.73,16);await hold(23)
+ console.log('Second cut',await status())
+ await click(live('flavor'),14);await hold(44)
+ console.log('Mechanism',await status())
+ await closeup(53,.11)
+ await hold(42)
+ await click(live('flavor'),14);await hold(37)
+ console.log('Electronics',await status())
+ await closeup(20)
  await page.locator(live('back')).evaluate(el=>el.click())
  await page.evaluate(installTestCamera)
  await page.locator('[data-do=live]').first().evaluate(el=>el.click())

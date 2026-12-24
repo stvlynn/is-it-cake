@@ -1,12 +1,15 @@
 Kotlin 2.1.20 + Compose, PICO Spatial SDK 6.3.4, Android 35
+Clockwork passed for mirrored gears, balance wheels, comparison, replay, and disposal
+Circuit passed for six staggered LEDs, pulse edges, static inserts, comparison, and replay
 PICO bridge and math passed for 320 manual placements, tilted panel, and 1098 spatial cut poses
-6a572a7f4cbc74f55a01f3fbed5527e39f7aa6d8a2075514e1f650090f19ec3c  scripts/check-native.sh
-186c95e4dd195c3a1d5b3e1f414de66047a1305b0e28adbd93daa7c6c4d47ab0  native/checks/CutCheck.kt
+f09e5a82d07a26642c613eb151169813eb19b8bfc30642256cde10ebfd196932  scripts/check-native.sh
+33c11d967cb6b3f8915119f5f437cc670ca2f08ee344181d0a44e4ea7f3d99b8  native/checks/CutCheck.kt
 ebcf4a029d67cbf5a4cc29490428e2276c8d88b3420993156564f8f19cd08613  native/app/src/main/java/studio/slicelab/cake/Main.kt
 67fb6e8d472904c1aaee03252cc12ff56246d003201988288082c168a4f2bda0  native/app/src/main/java/studio/slicelab/cake/VstCamera.kt
+bc093bc12eacac31e2ea9b0265db73bbe783a2d76149dbe0f80b7479f577ef46  native/app/src/main/java/studio/slicelab/cake/content/Clockwork.kt
 842fd423713a27ce01a6454ca52119c52e7f860b86632c8ab93970b80b2a6930  native/app/src/main/java/studio/slicelab/cake/content/GamePanel.kt
 1e76369637e36a198c834b27031509fd5c725591d53a50bd7a05faa6fe961f90  native/app/src/main/java/studio/slicelab/cake/content/HomeStage.kt
 374099885a7780fd79cf1330cfa047a63514dcc43450eee549d22f4a6bd30396  native/app/src/main/java/studio/slicelab/cake/content/LocalAssets.kt
-c998da137f77e3b1379915411e6e0485192090620c034574a3004e0d061397de  native/app/src/main/java/studio/slicelab/cake/content/SpatialCut.kt
+445ba7a55d806ce476ec2d98b952248b187d578767225a440d06b8ab9a0643d6  native/app/src/main/java/studio/slicelab/cake/content/SpatialCut.kt
 aa56ca6967499c0c0b47c8f8817a1096c5c53733b8839b55bed08f2d86328474  native/app/src/main/java/studio/slicelab/cake/platform/LaunchActivity.kt
 9e0d13bc22fabe0579a95defbe40a61fa112acc677d94b0c12a54e0b3fe77a2d  native/app/src/main/java/studio/slicelab/cake/platform/SpatialApplication.kt

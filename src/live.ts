@@ -104,20 +104,33 @@ export class Live {
   private last=0
   private generation=0
   private spin=0
+  private macro=false
+  private zoom=0
+  private focusPoint=new T.Vector3()
+  private keyLight=new T.DirectionalLight(0xfff1de,1.3)
   private timer=60
   private challenge=false
   private score=0
-  private flavor:Flavor='cream'
+  private flavor:Flavor='berry'
+  private freeFlavor:Flavor='berry'
   private deadline=0
   private find<E extends HTMLElement=HTMLElement>(sel:string){return this.root.querySelector<E>(sel)!}
   constructor(renderer:T.WebGLRenderer,audio:Sound,knife:T.Group,environment:T.Texture|null,back:()=>void){
     this.blade=knife
     this.blade.visible=false
     this.scene.environment=environment
-    this.scene.add(this.blade,new T.HemisphereLight(0xffffff,0xffecd7,.9))
-    const key=new T.DirectionalLight(0xfff5d0,1.5)
+    this.scene.environmentIntensity=.68
+    this.scene.add(this.blade,new T.HemisphereLight(0xfffaf2,0xffe6ca,.68))
+    const key=this.keyLight
+    key.castShadow=true
+    key.shadow.mapSize.set(window.CakeCamera?768:1024,window.CakeCamera?768:1024)
+    key.shadow.bias=-.00028
+    key.shadow.normalBias=.21
+    key.shadow.intensity=.86
     key.position.set(-2,4,6)
-    this.scene.add(key)
+    const rim=new T.DirectionalLight(0xc1dbff,.67)
+    rim.position.set(5,1,2)
+    this.scene.add(key,key.target,rim)
     this.renderer=renderer;this.audio=audio;this.back=back
     this.camera.position.z=3000
     this.feed.playsInline=true;this.feed.muted=true
@@ -144,6 +157,7 @@ export class Live {
         <button class="primary" data-live="go"></button>
         <button data-live="skip">不是蛋糕</button>
         <button data-live="file">选取照片</button>
+        <button data-live="macro">放大切面</button>
         <button data-live="flavor">换口味</button>
         <button data-live="place">${icon('xr')}放入空间</button>
         <button data-live="align">${icon('xr')}对齐实物</button>
@@ -300,11 +314,11 @@ export class Live {
     this.find('#instructions').textContent=hint??status[state]
     const show:Record<State,string[]>={
       waiting:['file'],view:['reference','manual','go','file'],trace:['reset'],
-      armed:['reset','go','manual','skip','align'],open:['reset','go','flavor','place','align'],error:[],end:['go','reset']
+      armed:['reset','go','manual','skip','align'],open:['reset','go','macro','flavor','place','align'],error:[],end:['go','reset']
     }
     const omit=(a:string)=>a==='align'&&(this.challenge||!window.CakeCamera?.align||!window.CakeCamera?.fit)||
       a==='place'&&(this.challenge||!window.CakeCamera?.place)||a==='file'&&window.CakeCamera||a==='reference'&&this.captured||
-      a==='skip'&&!this.challenge||a==='flavor'&&this.challenge||a==='go'&&state==='open'&&this.challenge
+      a==='skip'&&!this.challenge||(a==='flavor'||a==='macro')&&this.challenge||a==='go'&&state==='open'&&this.challenge
     this.root.querySelectorAll<HTMLElement>('.livefoot .livebuttons button').forEach(el=>{
       const a=el.dataset.live!
       el.hidden=!show[state].includes(a)||!!omit(a)
@@ -317,6 +331,7 @@ export class Live {
     this.find('#error [data-live=file]').hidden=!!window.CakeCamera
     this.find('.reticle').hidden=state!=='view'
     this.find('#timed').hidden=state==='error'||state==='waiting'||state==='end'
+    this.find('[data-live=macro]').textContent=this.macro?'查看两半':'放大切面'
     this.find('#timed span').textContent=this.challenge?'结束挑战':'限时挑战'
     this.find('[data-live=reference]').textContent=this.reference?'清除空桌':'拍空桌'
     this.find('[data-live=reset]').textContent=state==='open'?'下一件':state==='end'?'自由模式':'重新取景'
@@ -405,7 +420,7 @@ export class Live {
     this.track=this.captured?undefined:tracker(frame,{...found})
     const choices:Flavor[]=['cream','berry','matcha','cocoa']
     if(this.challenge)choices.push('metal','chip','metal','chip')
-    this.flavor=choices[Math.floor(Math.random()*choices.length)]
+    this.flavor=this.challenge?choices[Math.floor(Math.random()*choices.length)]:this.freeFlavor
     const soft=!['chip','metal'].includes(this.flavor)
     const tell=this.challenge?((Math.random()<.78)===soft?'软':'硬'):''
     if(tell){
@@ -440,7 +455,7 @@ export class Live {
     if(preview)return
     this.scene.add(this.subject.group)
     this.cameraFrame.putImageData(repair(this.locked,this.cut,this.reference),0,0)
-    this.since=performance.now();this.spin=0
+    this.since=performance.now();this.spin=0;this.macro=false;this.zoom=0
     const cake=this.flavor!=='metal'&&this.flavor!=='chip'
     let hint
     if(this.challenge){
@@ -455,6 +470,8 @@ export class Live {
     this.subject?.dispose();this.subject=undefined
     if(this.locked)this.cameraFrame.putImageData(this.locked,0,0)
     this.dismiss()
+    this.macro=false;this.zoom=0
+    this.renderer.shadowMap.enabled=false
     this.track=undefined;this.locked=undefined;this.cut=undefined;this.stroke=[];this.spin=0
     this.display('view')
   }
@@ -524,9 +541,14 @@ export class Live {
       if(this.captured&&this.state==='open')this.find<HTMLInputElement>('#upload').click()
       else this.reset()
     }else if(a==='skip')this.slice(0,0,true)
+    else if(a==='macro'){
+      this.macro=!this.macro
+      this.spin=0
+      this.display('open',this.macro?'左右拖动，近看表面细节':'左右拖动查看切面')
+    }
     else if(a==='flavor'){
       const keys=Object.keys(fillings) as Flavor[]
-      this.flavor=keys[(keys.indexOf(this.flavor)+1)%keys.length]
+      this.freeFlavor=this.flavor=keys[(keys.indexOf(this.flavor)+1)%keys.length]
       this.slice(this.line.slope,this.line.intercept)
     }else if(a==='go'){
       if(this.state==='view')this.lock()
@@ -595,17 +617,49 @@ export class Live {
       }
       this.title()
     }
+    const dt=Math.min(.08,Math.max(0,(now-this.last)/1000))
     this.last=now
     if(this.state==='open'&&this.subject&&this.cut&&this.locked){
       const t=clamp((now-this.since-160)/910,0,1)
-      this.subject.open(t)
       const b=this.cut.bounds,{width:w,height:h}=this.locked
       const k=Math.min(1,w/(b.width*1.98),h/(b.height*1.6)),u=T.MathUtils.smoothstep(t,0,.88)
       const x=b.x+b.width/2,y=h-b.y-b.height/2-(1-k)*b.height*.46*u
       const ex=b.width*k*.94,ey=b.height*k*.71
       this.subject.group.position.set(T.MathUtils.lerp(x,clamp(x,ex,w-ex),u),T.MathUtils.lerp(y,clamp(y,ey,h-ey),u),0)
       this.subject.group.rotation.y=this.spin
-      this.subject.group.scale.setScalar(1+(k-1)*u)
+      const group=this.subject.group
+      const target=this.macro?1:0
+      this.zoom=T.MathUtils.damp(this.zoom,target,10,dt)
+      if(Math.abs(this.zoom-target)<.001)this.zoom=target
+      const zoom=this.zoom*u
+      this.subject.open(t,Math.max(0,(now-this.since-160)/1000),zoom)
+      group.scale.setScalar(1+(k-1)*u)
+      if(zoom>0){
+        const left=group.getObjectByName('left')!
+        const {diameter,y}=this.subject.recess
+        const focus=this.focusPoint.set(this.line.intercept+this.line.slope*y,y,0)
+        focus.applyQuaternion(left.quaternion).add(left.position)
+        const ratio=diameter>0?Math.min(w,h)*.78/diameter:Math.min(w/(b.width*.92),h/(b.height*1.11))
+        const scale=T.MathUtils.lerp(k,Math.min(ratio,6),zoom)
+        group.scale.setScalar(scale)
+        group.rotation.y=this.spin-.32*zoom
+        focus.applyQuaternion(group.quaternion).multiplyScalar(scale)
+        group.position.x=T.MathUtils.lerp(group.position.x,w*.5-focus.x,zoom)
+        group.position.y=T.MathUtils.lerp(group.position.y,h*.5-focus.y,zoom)
+      }
+      const key=this.keyLight
+      this.renderer.shadowMap.enabled=this.subject.mechanical
+      key.intensity=this.subject.mechanical?1.88:1.03
+      const center=key.target.position.set(w*.5,h*.5,0)
+      if(zoom<.5)center.copy(group.position)
+      key.position.set(-.225,.79,1.26).multiplyScalar(h*2).add(center)
+      if(this.subject.mechanical){
+        const range=Math.min(Math.max(w,h)*1.12,Math.max(b.width,b.height)*group.scale.x*1.14)
+        key.shadow.normalBias=Math.max(.06,range*2.1/key.shadow.mapSize.x)
+        const cam=key.shadow.camera
+        Object.assign(cam,{near:1,far:h*6+range,left:-range,right:range,top:range,bottom:-range})
+        cam.updateProjectionMatrix()
+      }
     }
     const elapsed=now-this.since
     this.blade.visible=false

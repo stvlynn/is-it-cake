@@ -1,15 +1,21 @@
 package studio.slicelab.cake.checks
 
+import android.view.Choreographer.FrameCallback
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import studio.slicelab.cake.content.Clockwork
 import studio.slicelab.cake.content.SpatialCut.Alignment
 import studio.slicelab.cake.content.SpatialCut.CutLine
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 // JVM check against the actual PICO SDK math classes. No device or Android UI calls.
 fun main() {
     checkBridge()
+    checkClockwork()
+    checkCircuit()
     val alignments = checkAlignments()
     val front = Vector3(0f, 0f, 1f)
     val panelNormal = EulerAngles(pitch = -15f).toQuat().rotateVector(front)
@@ -46,6 +52,144 @@ fun main() {
         }
     }
     println("PICO bridge and math passed for $alignments manual placements, tilted panel, and $count spatial cut poses")
+}
+
+private fun checkCircuit() {
+    val pending = mutableListOf<FrameCallback>()
+    val states = mutableListOf<Boolean>()
+    val offsets = longArrayOf(0, 240, 480, 360, 600, 840)
+    val lit = BooleanArray(6)
+    var writes = 0
+    val leds = List(6) { lamp ->
+        Clockwork.Indicator(lamp % 3, lamp >= 3) {
+            lit[lamp] = it
+            writes++
+        }
+    }
+    val board = Clockwork(emptyList(), { states.add(it) }, { pending.add(it) }, { pending.remove(it) }, leds)
+    board.setProgress(.15f)
+    check(states == listOf(false) && pending.isEmpty() && writes == 0)
+    board.setProgress(.16f)
+    check(states == listOf(false, true) && writes == 6)
+    check(lit.contentEquals(booleanArrayOf(true, true, true, false, false, false)))
+    val start = 2_000_000_000L
+    fun frame(elapsed: Long) {
+        check(pending.size == 1)
+        pending.removeAt(0).doFrame(start + elapsed)
+    }
+    // Check the final nanosecond before every edge as well as the edge itself.
+    frame(0L)
+    for (millis in 1..2880) {
+        val boundary = millis * 1_000_000L
+        for (instant in (boundary - 1)..boundary) {
+            frame(instant)
+            for (lamp in lit.indices) {
+                val phase = (instant + offsets[lamp] * 1_000_000L) % 1_440_000_000L
+                val expected = phase < 320_000_000L || phase in 460_000_000L until 580_000_000L
+                check(lit[lamp] == expected) { "Unexpected LED $lamp at $instant ns" }
+            }
+        }
+    }
+    check(writes == 6 * (1 + 2 * 4)) // Initial state and four changes per period, per lens.
+    frame(3_200_000_000L)
+    check(!lit[0])
+    board.setVisible(false)
+    check(!states.last() && pending.isEmpty())
+    board.setVisible(true)
+    frame(9_000_000_000L)
+    check(!lit[0])
+    board.setProgress(0f)
+    check(!states.last() && pending.isEmpty())
+    board.setProgress(1f)
+    check(lit[0])
+    board.close()
+    check(!states.last() && pending.isEmpty())
+    // A small static insert with no named light or gear nodes still follows the cut.
+    Clockwork(emptyList(), { states.add(it) }, { error("Unexpected frame") }, {}).use {
+        it.setProgress(1f)
+        check(states.last())
+    }
+    check(!states.last())
+    println("Circuit passed for six staggered LEDs, pulse edges, static inserts, comparison, and replay")
+}
+
+private fun checkClockwork() {
+    val rest = EulerAngles(pitch = 31f, yaw = -54f, roll = 18f).toQuat()
+    val shaft = Vector3(0f, 0f, 1f)
+    val rotations = mutableMapOf<String, Quat>()
+    var writes = 0
+    val rotors = listOf("L", "R").flatMap { side ->
+        Clockwork.Part.entries.map { part ->
+            Clockwork.Rotor(part, side == "R", rest) {
+                rotations[side + part.suffix] = it
+                writes++
+            }
+        }
+    }
+    val pending = mutableListOf<FrameCallback>()
+    val states = mutableListOf<Boolean>()
+    val drive = Clockwork(rotors, { states.add(it) }, { pending.add(it) }, { pending.remove(it) })
+    fun checkAt(seconds: Double) {
+        // Independent tooth counts and the 400 ms balance period define the expected pose.
+        val angles = mapOf(
+            "Train0" to .68 * seconds,
+            "Train1" to -1.088 * seconds,
+            "Train2" to (21.76 / 14.0) * seconds,
+            "Balance" to .8 * sin(2.0 * Math.PI * seconds / .4),
+        )
+        for ((name, angle) in angles) {
+            for (side in listOf("L", "R")) {
+                val theta = if (side == "L") angle else -angle
+                val expected = rest.rotateVector(Vector3(cos(theta).toFloat(), sin(theta).toFloat(), 0f))
+                val actual = rotations.getValue(side + name)
+                check(Vector3.distance(expected, actual.rotateVector(Vector3.RIGHT)) < 2e-6f)
+                check(Vector3.distance(rest.rotateVector(shaft), actual.rotateVector(shaft)) < 2e-6f)
+            }
+        }
+    }
+    fun frame(nanos: Long) {
+        check(pending.size == 1)
+        pending.removeAt(0).doFrame(nanos)
+        check(pending.size == 1)
+    }
+    drive.setProgress(.15f)
+    drive.setVisible(false)
+    drive.setVisible(true)
+    check(states == listOf(false) && writes == 0 && pending.isEmpty())
+    drive.setProgress(.1501f)
+    drive.setProgress(.6f)
+    drive.setProgress(1f)
+    check(states == listOf(false, true))
+    checkAt(0.0)
+    val start = 99_000_000_000L
+    for (nanos in listOf(0L, 13_888_889L, 100_000_000L, 200_000_000L, 300_000_000L, 400_000_000L, 1_000_000_000L)) {
+        frame(start + nanos)
+        checkAt(nanos * 1e-9)
+    }
+    drive.setVisible(false)
+    val pausedWrites = writes
+    drive.doFrame(start + 2_000_000_000L)
+    check(pending.isEmpty() && pausedWrites == writes && !states.last())
+    drive.setVisible(true)
+    frame(start + 5_000_000_000L)
+    checkAt(1.0)
+    frame(start + 5_125_000_000L)
+    checkAt(1.125)
+    drive.setProgress(0f)
+    check(!states.last() && pending.isEmpty())
+    drive.setProgress(1f)
+    checkAt(0.0)
+    frame(start + 6_000_000_000L)
+    frame(start + 86_406_100_000_000L)
+    checkAt(86_400.1)
+    drive.close()
+    val finalWrites = writes
+    drive.close()
+    drive.setProgress(1f)
+    drive.doFrame(Long.MAX_VALUE)
+    check(writes == finalWrites && pending.isEmpty())
+    check(states == listOf(false, true, false, true, false, true, false))
+    println("Clockwork passed for mirrored gears, balance wheels, comparison, replay, and disposal")
 }
 
 private fun checkBridge() {

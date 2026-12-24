@@ -18,6 +18,8 @@ export async function packSubject(group:T.Group,w:number,h:number,slope:number,i
   let depth=0
   const owned=new Set<T.BufferGeometry|T.Material|T.Texture>()
   try{
+    const copies=new Map<T.BufferGeometry,T.BufferGeometry>()
+    const finishes=new Map<T.Material,T.Material>()
     for(const [name,source] of [['CakeLeft','left'],['CakeRight','right']]){
       const part=new T.Group()
       part.name=name
@@ -26,27 +28,48 @@ export async function packSubject(group:T.Group,w:number,h:number,slope:number,i
       for(const id of ['photo','filling']){
         const src=model?.getObjectByName(id)
         if(!(src instanceof T.Mesh)||!src.material.map)throw new Error('材质仍在加载，请稍后重试')
-        const geo=(src.geometry as T.BufferGeometry).clone()
-        owned.add(geo)
-        if(!geo.index?.count)throw new Error('没有完整切面，请重新选取物品')
-        geo.scale(scale,scale,scale)
-        geo.computeVertexNormals()
-        // At isolated zero-depth joins a shared vertex can receive two opposing normals.
-        const normals=geo.getAttribute('normal')
-        for(let j=0;j<normals.count;j++){
-          if(Math.hypot(normals.getX(j),normals.getY(j),normals.getZ(j))<.0001)
-            normals.setXYZ(j,0,0,j%2?-1:1)
+        let geo=copies.get(src.geometry)
+        if(!geo){
+          geo=(src.geometry as T.BufferGeometry).clone()
+          copies.set(src.geometry,geo)
+          owned.add(geo)
+          if(!geo.index?.count)throw new Error('没有完整切面，请重新选取物品')
+          geo.scale(scale,scale,scale)
+          geo.computeVertexNormals()
+          // At isolated zero-depth joins a shared vertex can receive two opposing normals.
+          const normals=geo.getAttribute('normal')
+          for(let j=0;j<normals.count;j++){
+            if(Math.hypot(normals.getX(j),normals.getY(j),normals.getZ(j))<.0001)
+              normals.setXYZ(j,0,0,j%2?-1:1)
+          }
+          if(id==='filling'){
+            geo.computeBoundingBox()
+            depth=Math.max(depth,geo.boundingBox!.max.z)
+          }
         }
-        if(id==='filling'){
-          geo.computeBoundingBox()
-          depth=Math.max(depth,geo.boundingBox!.max.z)
+        let material=finishes.get(src.material)
+        if(!material){
+          const copy=src.material.clone() as T.MeshBasicMaterial|T.MeshStandardMaterial
+          copy.color.set(0xffffff)
+          owned.add(copy)
+          material=copy;finishes.set(src.material,copy)
         }
-        const material=(src.material as T.MeshBasicMaterial).clone()
-        owned.add(material)
-        material.color.set(0xffffff)
         const piece=new T.Mesh(geo,material)
         piece.name=name+(id==='photo'?'Shell':'Section')
         part.add(piece)
+      }
+      // Copy only the rigid mechanism; the live renderer retains its GPU resources.
+      // Bake the rest pose, then let the Stage clock animate the named local axes.
+      const mechanism=model?.children.find(node=>/^[LR](Drive|Circuit)$/.test(node.name))
+      if(mechanism){
+        const copy=mechanism.clone(true)
+        copy.scale.multiplyScalar(scale)
+        copy.position.multiplyScalar(scale)
+        copy.traverse(node=>{
+          if(/^[LR](Train[012]|Balance)$/.test(node.name))node.quaternion.identity()
+          node.visible=true
+        })
+        part.add(copy)
       }
     }
     if(patch){

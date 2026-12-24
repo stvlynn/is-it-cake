@@ -101,7 +101,7 @@ compile() {
 echo 'Compiling camera, local assets, WebView bridge, and spatial cut'
 compile -module-name cake_capture -d camera.jar \
     "$source_root/VstCamera.kt" "$source_root/content/LocalAssets.kt" "$source_root/content/GamePanel.kt" \
-    "$source_root/content/SpatialCut.kt"
+    "$source_root/content/SpatialCut.kt" "$source_root/content/Clockwork.kt"
 classpath="$classpath:$work/camera.jar"
 echo 'Compiling Compose UI, Mixed Stage, and platform entry points'
 compile -module-name cake_stage "-Xfriend-paths=$work/camera.jar" "-Xplugin=$work/compose-$kotlin.jar" \

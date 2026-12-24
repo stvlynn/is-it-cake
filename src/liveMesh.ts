@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {sectionFinish,machining,applyMetalFinish} from './pastry.ts'
+import {fitRecess,mount} from './inset.ts'
 import type {Cutout} from './vision'
 
 const palettes = {
@@ -52,7 +54,7 @@ class Surface {
  * measured. Front and rear share the original orthographic projection. At
  * opaque boundaries both depths go to zero, closing even internal contours.
  */
-function reconstruct(cut:Cutout,slope:number,intercept:number) {
+function reconstruct(cut:Cutout,slope:number,intercept:number,edible:boolean) {
   const {width:w,height:h}=cut.image
   const rows=opaqueRows(cut)
   const left=new Surface(), right=new Surface(), cap=new Surface()
@@ -64,8 +66,20 @@ function reconstruct(cut:Cutout,slope:number,intercept:number) {
   const y1=slope===0 ? h/2 : (w/2-intercept)/slope
   const low=Math.max(-h/2,Math.min(y0,y1)),high=Math.min(h/2,Math.max(y0,y1))
   const mid=(low+high)/2, length=Math.max(.75*Math.min(w,h),(high-low)*stretch)
-  const rim=[-1,-.976,-.905,0,.905,.976,1]
-  const brightness=[.31,.82,1,1.05,1,.82,.31]
+  const rim=[-1,-.985,-.957,-.884,0,.884,.957,.985,1]
+  const brightness=[.09,.31,.8,.97,1,.97,.8,.31,.09]
+  // Reserve the close-up tessellation for food; the hard backing is planar.
+  if(edible){
+    const cols=Math.min(24,Math.floor(9200/h))
+    for(let j=0;j<cols;j++){
+      const x=.884*(j+1)/(cols+1)
+      rim.splice(rim.length-4,0,x)
+      brightness.splice(brightness.length-4,0,1)
+      rim.splice(4,0,-x)
+      brightness.splice(4,0,1)
+    }
+  }
+  const edges:Array<[number,number]>=[]
   const samples:Knot[]=[]
   const line=(y:number)=>intercept+slope*y
   // The two rows adjacent to this boundary share these exact vertices.
@@ -133,10 +147,13 @@ function reconstruct(cut:Cutout,slope:number,intercept:number) {
     if(!u || !v || u.z+v.z<EPS) return
     const start=cap.points.length/3
     for(const p of [u,v]) {
+      edges.push([p.y,p.z])
       for(let i=0;i<rim.length;i++) {
-        const z=p.z*rim[i],c=brightness[i]
+        const z=p.z*rim[i]
+        const c=brightness[i]*(.84+.16*Math.min(1,p.z/(.14*length)))
         cap.push(p.x,p.y,z,.5+z/length,.5+(p.y-mid)*stretch/length)
-        light.push(c,c,c)
+        const edge=Math.max(0,(Math.abs(rim[i])-.95)*20)
+        light.push(c,c*(1-edge*.18),c*(1-edge*.34))
       }
     }
     for(let i=0;i<rim.length-1;i++) {
@@ -168,7 +185,25 @@ function reconstruct(cut:Cutout,slope:number,intercept:number) {
   }
   const face=cap.geometry()
   face.setAttribute('color',new T.Float32BufferAttribute(light,3))
-  return {shells:[left.geometry(),right.geometry()],face,samples}
+  face.computeVertexNormals()
+  // Both sides of the cut share the same torn profile. The actual seam
+  // remains pinned to the captured shell. Micro-pores use the finer normal map.
+  function sculpt(field:Float32Array,n:number){
+    const pos=face.getAttribute('position'),uv=face.getAttribute('uv')
+    const step=Math.min(w,h)*.008/stretch
+    for(let i=0;i<pos.count;i++){
+      const fade=1-T.MathUtils.smoothstep(Math.abs(rim[i%rim.length]),.8,1)
+      const x=T.MathUtils.clamp(Math.round(uv.getX(i)*n),2,n-3)
+      const y=T.MathUtils.clamp(Math.round((1-uv.getY(i))*n),2,n-3)
+      const j=x+y*n
+      const mean=(field[j]+field[j-2]+field[j+2]+field[j-n*2]+field[j+n*2])*.2
+      const v=step*fade*(mean-.48)*Math.min(1,edges[Math.floor(i/rim.length)][1]/(step*8))
+      pos.setXY(i,pos.getX(i)+v,pos.getY(i)-slope*v)
+    }
+    pos.needsUpdate=true
+    face.computeVertexNormals()
+  }
+  return {shells:[left.geometry(),right.geometry()],face,samples,edges,sculpt}
 }
 
 function confetti(flavour:Flavour,samples:Knot[],size:number) {
@@ -187,8 +222,8 @@ function confetti(flavour:Flavour,samples:Knot[],size:number) {
     ring.holes.push(hole)
     geometry=new T.ExtrudeGeometry(ring,{bevelEnabled:false,depth:.32,curveSegments:5})
   } else geometry=metallic?new T.BoxGeometry(1.9,1.2,.7):new T.IcosahedronGeometry()
-  const material=new T.MeshBasicMaterial({toneMapped:false})
-  const mesh=new T.InstancedMesh(geometry,material,samples.length?36:0)
+  const material=new T.MeshStandardMaterial({flatShading:true,metalness:metallic?.8:0,roughness:metallic?.25:.83})
+  const mesh=new T.InstancedMesh(geometry,material,samples.length?(metallic?14:82):0)
   mesh.name='crumbs'
   mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -198,7 +233,7 @@ function confetti(flavour:Flavour,samples:Knot[],size:number) {
     const x=(i%2?1:-1)*(.16+Math.random()*.64)
     const start=samples[Math.floor(Math.random()*samples.length)]
     return {start,x,y:.18+Math.random()*.98,z:.24+Math.random()*.29,
-      r:(metallic ? .036 : .018)*(.42+Math.random()),phase:Math.random()*.1}
+      r:(metallic ? .024 : .013)*(.25+Math.random()**2),phase:Math.random()*.1}
   })
   function update(t:number) {
     mesh.visible=bits.length>0 && t>0 && t<1
@@ -219,26 +254,41 @@ function confetti(flavour:Flavour,samples:Knot[],size:number) {
 export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:number) {
   const {width:w,height:h,data}=cut.image
   const size=Math.min(w,h)
-  const {shells,face,samples}=reconstruct(cut,slope,intercept)
+  const mechanical=flavour==='metal'||flavour==='chip'
+  const {shells,face,samples,edges,sculpt}=reconstruct(cut,slope,intercept,!mechanical)
   const group=new T.Group()
   const photo=new T.DataTexture(new Uint8Array(data.buffer,data.byteOffset,data.byteLength),w,h)
   photo.colorSpace=T.SRGBColorSpace
+  photo.generateMipmaps=true
+  photo.magFilter=T.LinearFilter
+  photo.minFilter=T.LinearMipmapLinearFilter
   photo.needsUpdate=true
-  const skin=new T.MeshBasicMaterial({map:photo,toneMapped:false,alphaTest:.1})
-  const inside=new T.MeshBasicMaterial({color:palettes[flavour][0],side:T.DoubleSide,toneMapped:false,vertexColors:true})
+  // Keep the captured pixels. Slight falloff along the curved silhouette
+  // prevents the folded-back edges from reading as a flat sticker.
+  for(const geometry of shells){
+    const pos=geometry.getAttribute('position'),shade=new Float32Array(pos.count*3)
+    for(let i=0;i<pos.count;i++){
+      const t=T.MathUtils.smoothstep(Math.abs(pos.getZ(i)),0,size*.3)
+      const c=.63+.37*t
+      shade.fill(c,i*3,i*3+3)
+    }
+    geometry.setAttribute('color',new T.BufferAttribute(shade,3))
+  }
+  const skin=new T.MeshBasicMaterial({map:photo,vertexColors:true,toneMapped:false,alphaTest:.1})
+  const finish=sectionFinish(flavour,palettes[flavour][0],sculpt)
+  const {material:inside,ready}=finish
   let disposed=false
-  let loaded!:(success:boolean)=>void
-  const ready=new Promise<boolean>(resolve=>{loaded=resolve})
-  if(typeof document==='undefined')loaded(false)
-  const texture=typeof document==='undefined'?null:new T.TextureLoader().load(
-    (import.meta.env?.BASE_URL??'./')+'fillings/'+flavour+'.png',map=>{
-      if(disposed){loaded(false);return}
-      map.colorSpace=T.SRGBColorSpace
-      inside.color.set(0xffffff)
-      inside.map=map
-      inside.needsUpdate=true
-      loaded(true)
-    },undefined,()=>loaded(false))
+  const recess=mechanical?fitRecess(edges,slope):{diameter:0,y:0}
+  const brush=mechanical&&typeof document!=='undefined'?machining():undefined
+  const shadowMap=new Uint8Array(96*32*4)
+  for(let y=0;y<32;y++)for(let x=0;x<96;x++){
+    const r=((x-47.5)/47)**2+((y-15.5)/15)**2
+    shadowMap.set([42,23,12,Math.round(135*Math.exp(-4.8*r)+110*Math.exp(-23*r))],4*(y*96+x))
+  }
+  const shade=new T.DataTexture(shadowMap,96,32)
+  shade.magFilter=T.LinearFilter;shade.needsUpdate=true
+  const ink=new T.MeshBasicMaterial({transparent:true,map:shade,depthWrite:false})
+  const pad=new T.PlaneGeometry(w*1.08,size*.21)
   const halves=shells.map((geometry,i)=>{
     const part=new T.Group()
     part.name=i?'right':'left'
@@ -246,8 +296,16 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
     shell.name='photo'
     cross.name='filling'
     part.add(shell,cross)
-    group.add(part)
-    return {part,cross,sign:i?1:-1}
+    const shadow=new T.Mesh(pad,ink)
+    const sign=i?1:-1
+    const inset=mechanical&&recess.diameter>Math.max(7,size*.11)?mount(flavour,sign,slope,intercept,recess):undefined
+    if(inset){
+      cross.receiveShadow=true
+      applyMetalFinish(inset.group,brush)
+      part.add(inset.group)
+    }
+    group.add(part,shadow)
+    return {part,cross,sign,inset,shadow}
   })
   const crumbs=confetti(flavour,samples,size)
   group.add(crumbs.mesh)
@@ -257,36 +315,44 @@ export function liveMesh(cut:Cutout,flavour:Flavour,slope:number,intercept:numbe
   const maxDepth=samples.reduce((z,p)=>Math.max(z,p.z),0)
   // Absolute progress allows scrubbing, returning to the untouched projection,
   // and rate-independent playback even if the user pauses an XR session.
-  function open(progress:number) {
+  function open(progress:number,seconds=progress*.91,macro=0) {
     const t=samples.length?T.MathUtils.clamp(progress,0,1):0
     const v=T.MathUtils.smoothstep(t,.015,.87)
     const kick=Math.exp(-9*t)*Math.sin(47*t)*size*.035
     const turn=.94*v
     const spread=Math.sin(turn)*maxDepth+size*.056*v
-    for(const {part,cross,sign} of halves) {
+    for(const {part,cross,sign,inset,shadow} of halves) {
       cross.visible=t>0 && v>0
+      if(inset){
+        inset.group.visible=v>.15
+        if(inset.group.visible)inset.update(seconds)
+      }
       part.quaternion.setFromAxisAngle(axis,sign*turn)
       part.position.copy(pivot).applyQuaternion(part.quaternion).negate().add(pivot)
       part.position.addScaledVector(normal,sign*spread+kick)
       part.position.y+=size*.049*Math.sin(v*Math.PI)
+      if(sign>0)part.position.x+=macro*w*.46
+      shadow.position.set(part.position.x+sign*w*.062,-h*.49,-size*.35)
+      shadow.visible=v>.02
     }
-    skin.color.setScalar(1-.12*v)
+    ink.opacity=.68*v
+    skin.color.setScalar(1-.10*v)
     crumbs.update(t)
   }
   function dispose() {
     if(disposed) return
-    loaded(false)
     disposed=true
     group.removeFromParent()
     for(const geometry of shells) geometry.dispose()
     face.dispose()
     skin.dispose()
-    inside.dispose()
+    finish.dispose();brush?.dispose()
+    for(const {inset} of halves)inset?.dispose()
+    ink.dispose();pad.dispose();shade.dispose()
     photo.dispose()
-    texture?.dispose()
     crumbs.dispose()
     group.clear()
   }
   open(0)
-  return {group,open,dispose,ready}
+  return {group,open,dispose,ready,recess,maxDepth,mechanical}
 }

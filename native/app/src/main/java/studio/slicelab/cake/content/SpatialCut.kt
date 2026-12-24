@@ -31,6 +31,7 @@ internal class SpatialCut(private val root: Entity) : AutoCloseable {
     private var model: Entity? = null
     private var opening: ValueAnimator? = null
     private var turning: ValueAnimator? = null
+    private var clockwork: Clockwork? = null
     private var manual = false
     private var progress = 0f
     private var updateHalves: (() -> Unit)? = null
@@ -61,6 +62,7 @@ internal class SpatialCut(private val root: Entity) : AutoCloseable {
                 this@SpatialCut.manual = manual
                 if (manual) Alignment.initial.applyTo(item)
                 else item.transform().position = Vector3(0f, -.035f, -.65f)
+                clockwork = Clockwork.bind(item)
                 check(root.addChild(item))
                 // The background patch is a sibling of these two nodes. Neither opening
                 // nor turning the cut should move it away from the aligned real object.
@@ -76,6 +78,7 @@ internal class SpatialCut(private val root: Entity) : AutoCloseable {
                     addUpdateListener {
                         progress = it.animatedValue as Float
                         updateHalves?.invoke()
+                        clockwork?.setProgress(progress)
                     }
                 }
                 if (!manual) replay()
@@ -92,16 +95,19 @@ internal class SpatialCut(private val root: Entity) : AutoCloseable {
     fun fit(x: Float, y: Float, depth: Float, scale: Float, visible: Boolean) {
         if (!manual) return
         val item = model ?: return
-        Alignment.from(x, y, depth, scale, visible)?.applyTo(item)
+        val placement = Alignment.from(x, y, depth, scale, visible) ?: return
+        placement.applyTo(item)
+        clockwork?.setVisible(visible)
     }
 
     fun replay() {
+        opening?.cancel()
+        progress = 0f
+        clockwork?.setProgress(progress)
+        clockwork?.setVisible(true)
+        updateHalves?.invoke()
         if (manual) model?.enabled = true
-        opening?.apply {
-            cancel()
-            currentPlayTime = 0L
-            start()
-        }
+        opening?.start()
     }
 
     fun rotate(degrees: Float) {
@@ -130,6 +136,8 @@ internal class SpatialCut(private val root: Entity) : AutoCloseable {
         opening = null
         turning?.cancel()
         turning = null
+        clockwork?.close()
+        clockwork = null
         updateHalves = null
         manual = false
         progress = 0f

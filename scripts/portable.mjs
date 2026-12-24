@@ -5,7 +5,7 @@ const files=readdirSync('dist/assets')
 const read=suffix=>readFileSync('dist/assets/'+files.find(n=>n.endsWith(suffix)),'utf8')
 const css=read('.css').replace(/url\(\.\/([^)]+)\)/g,(_,font)=>'url('+uri('assets/'+font,'font/'+font.split('.').pop())+')')
 const data={}
-for(const dir of ['fillings','models']){
+for(const dir of ['pastry','models']){
   for(const file of readdirSync('dist/'+dir)){
     if(!/\.(png|glb)$/.test(file))continue
     data[dir+'/'+file]=uri(dir+'/'+file,dir==='models'?'model/gltf-binary':'image/png')
