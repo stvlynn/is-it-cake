@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实拍照片切割验证 · 万物皆可切</title>
+<style>
+*{box-sizing:border-box}body{background:#eaf8f2;color:#202341;font:600 18px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:4vw}
+main{max-width:1420px;margin:auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:1.7em}
+header img{height:53px}h1{font-size:clamp(24px,3vw,50px);margin:0;font-weight:900;letter-spacing:-.04em}
+header b{font-size:.85em;padding:.45em 1.15em;border:2px solid #202341;border-radius:30px;margin-left:auto;background:#fff8e8;white-space:nowrap}
+article{display:grid;grid-template-columns:1fr 1fr;gap:3vw}figure{margin:0}
+section{border:3px solid #202341;box-shadow:0 5px #202341;border-radius:27px;overflow:hidden;background:white}
+section img{display:block;width:100%;aspect-ratio:1;object-fit:none;object-position:center;transform:scale(1)}
+.crop{position:relative;aspect-ratio:1;overflow:hidden}.crop img{position:absolute;width:221.45%;height:auto;max-width:none;aspect-ratio:auto;object-fit:fill;top:-14.88%;left:-60.72%}
+figcaption{font-size:clamp(18px,1.75vw,28px);margin:1em 0 .65em;display:flex;align-items:center;gap:12px}
+figcaption b{border-radius:99px;background:#202341;color:white;display:inline-grid;place-items:center;width:1.55em;height:1.55em;font-size:.95em}
+footer{border-top:1.5px solid #20234138;margin-top:12px;padding-top:20px;display:flex;justify-content:space-between;gap:24px;font-size:clamp(14px,1.4vw,20px);font-weight:500}a{color:#225f63}
+@media(max-width:660px){article{grid-template-columns:1fr}header b{display:none}footer{display:block}}
+</style>
+</head>
+<body><main>
+<header><img src="../../public/cake.svg" alt=""><h1>万物皆可切</h1><b>实拍照片测试 · 浏览器版</b></header>
+<article>
+<figure><section><div class="crop"><img src="selection.png" alt="自动轮廓贴着苹果和果梗，排除了背景投影"></div></section><figcaption><b>1</b> 从照片提取苹果轮廓</figcaption></figure>
+<figure><section><div class="crop"><img src="reveal.png" alt="原果皮和果梗保留，两半之间露出奶油与草莓"></div></section><figcaption><b>2</b> 保留果皮纹理，切出草莓夹层</figcaption></figure>
+</article>
+<footer><span>同一张照片，两个游戏画面。厚度由轮廓估算。</span><span>照片来自 <a href="https://commons.wikimedia.org/wiki/File:Apple15112024.jpg">mali maeder · CC0</a></span></footer>
+</main></body></html>

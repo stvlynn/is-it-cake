@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#b6efe2"/>
+<link rel="icon" type="image/svg+xml" href="./cake.svg"/>
+<title>Is It Cake? · 万物皆可切</title>
+</head>
+<body data-state="loading">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 4C5.5 2.5 7 1.8 8.3 2.6L21 10.4a1.9 1.9 0 0 1 0 3.2L8.3 21.4c-1.3.8-2.8 0-2.8-1.4Z" stroke="none"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 26 24"><path d="M2 9q0-3 3-3h3l2-3h6l2 3h3q3 0 3 3v9q0 3-3 3H5q-3 0-3-3Z"/><circle cx="13" cy="13" r="4.5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9V15H7L12 20V4L7 9Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9V15H7L12 20V4L7 9Z" fill="currentColor"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
+    <symbol id="i-knife" viewBox="0 0 24 24"><path d="m8 13 10.3-10q4-2 3.1 2.7-1 6.5-9.4 11Z"/><path d="m9 14-6.1 5a1.9 1.9 0 0 0 2.7 2.7l5.6-5.7Z" fill="currentColor"/></symbol>
+    <symbol id="i-xr" viewBox="0 0 26 24"><path d="M7 5Q3 5 2.5 9L2 15Q2 19 5.8 19H8L11 16Q13 14 15 16L18 19H20Q24 19 24 15L23.5 9Q23 5 19 5Z"/><path d="M6.5 11h1m11 0h1"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5V19M17 5V19"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 4L3 12L11 20"/></symbol>
+    <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8.5"/><path d="M12 5V2M10 2H14M12 9V14L15 15M18 7L20 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M8 5L15 12L8 19" stroke-width="3.3"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4V11H10"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><path stroke-width="3" d="M6.8 7Q7 3 12 3C19 3 19 10 15 11.8Q12 13 12 15M12 20v.1"/></symbol>
+  </svg>
+  <canvas id="world" aria-label="游戏砧板，点击或划过物品切开"></canvas>
+  <main id="interface">
+    <header>
+      <div class="brand home"><img src="./cake.svg" alt=""/>万物皆可切</div>
+      <button class="circle inplay" data-do="home" title="返回首页" aria-label="返回首页"><svg><use href="#i-back"/></svg></button>
+      <nav>
+        <button class="minor home" id="enter" data-do="xr"><svg><use href="#i-xr"/></svg><span>PICO MR</span></button>
+        <button class="circle" id="audio" data-do="audio" aria-label="关闭音效" title="音效"><svg><use href="#i-sound"/></svg></button>
+        <button class="circle home" data-do="help" aria-label="游戏说明" title="游戏说明"><svg><use href="#i-question"/></svg></button>
+        <button class="circle challenge" data-do="pause" aria-label="暂停" title="暂停"><svg><use href="#i-pause"/></svg></button>
+      </nav>
+    </header>
+    <section class="home banner">
+      <h1 aria-label="Is It Cake?">
+        <svg class="rays" viewBox="0 0 66 80" aria-hidden="true"><path d="m55 37-26-26 15-6ZM41 49 3 42 9 29ZM45 62 19 73 16 60Z"/></svg>
+        <span class="words" aria-hidden="true"><b>I</b><b>S</b><i></i><b>I</b><b>T</b><i></i><b>C</b><b>A</b><b>K</b><b>E</b><b>?</b></span>
+        <svg class="spark" viewBox="0 0 73 93" aria-hidden="true"><path d="M46 34Q48 12 56 3 56 20 69 26 54 31 51 47Z" transform="translate(-5 -1)"/><path d="M23 46Q24 63 38 70 22 72 18 89 17 76 3 66 18 66 23 46Z"/></svg>
+      </h1>
+      <p class="subtitle">对准身边的物品，切开看看是不是蛋糕！</p>
+    </section>
+    <section class="home actions">
+      <button class="primary" data-do="live"><svg><use href="#i-camera"/></svg>实景切割</button>
+      <button data-do="demo"><svg><use href="#i-play"/></svg>模型试玩</button>
+    </section>
+    <section class="challenge scoreboard">
+      <div class="scores"><span><svg><use href="#i-time"/></svg><strong id="seconds">60</strong>s</span><span>得分 <strong id="points">0</strong></span></div>
+      <div class="meter"><span></span></div>
+    </section>
+    <section class="inplay prompt" aria-live="polite">
+      <small id="eyebrow"></small>
+      <h2 id="subject"></h2>
+    </section>
+    <section class="inplay controls">
+      <p id="tip"></p>
+      <div class="buttons free">
+        <button class="circle" data-do="prev" aria-label="上一件"><svg style="transform:rotate(180deg)"><use href="#i-right"/></svg></button>
+        <button id="slice" class="primary" data-do="slice"><svg><use href="#i-knife"/></svg><span>切一刀</span></button>
+        <button class="circle" data-do="next" aria-label="下一件"><svg><use href="#i-right"/></svg></button>
+      </div>
+    </section>
+    <section id="loading"><span></span><b>正在准备食材…</b></section>
+    <dialog id="popup"><button id="close" aria-label="关闭" class="circle" data-do="close"><svg><use href="#i-close" /></svg></button><div id="content"></div></dialog>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

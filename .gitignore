@@ -1,0 +1,14 @@
+.tools/
+node_modules/
+dist/
+.DS_Store
+__pycache__/
+*.blend1
+.kotlin/
+release/
+*.keystore
+*.jks
+.env
+.env.*
+*.log
+*.apk

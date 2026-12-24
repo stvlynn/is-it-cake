@@ -1,0 +1,32 @@
+{
+  "name": "is-it-cake-xr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "models": "bash scripts/models.sh",
+    "pico": "bash scripts/pico.sh",
+    "apk": "bash scripts/apk.sh",
+    "check:native": "bash scripts/check-native.sh",
+    "check:browser": "node scripts/check-browser.mjs",
+    "record": "node scripts/record.mjs",
+    "portable": "npm run build && node scripts/portable.mjs"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@picoxr/pico-cli": "^1.0.1",
+    "@types/three": "^0.180.0",
+    "@types/webxr": "^0.5.24",
+    "playwright": "^1.56.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}
